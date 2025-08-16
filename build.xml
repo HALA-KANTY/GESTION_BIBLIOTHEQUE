@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="BIBLIOTHEQUEMANAGER" default="run" basedir=".">
+    <description>Gestion de bibliothèque avec génération PDF et notifications email</description>
+    
+    <!-- Propriétés de base -->
+    <property name="src.dir" value="src"/>
+    <property name="build.dir" value="build"/>
+    <property name="dist.dir" value="dist"/>
+    <property name="lib.dir" value="lib"/>
+    <property name="config.dir" value="config"/>
+    <property name="pdf.dir" value="pdf"/>
+    
+    <!-- Classpath avec toutes les dépendances -->
+    <path id="project.classpath">
+        <fileset dir="${lib.dir}">
+            <include name="javax.mail.jar"/>
+            <include name="activation-1.1.1.jar"/>
+            <include name="itextpdf-*.jar"/>
+        </fileset>
+    </path>
+
+    <!-- Initialisation -->
+    <target name="init">
+        <mkdir dir="${build.dir}"/>
+        <mkdir dir="${dist.dir}"/>
+        <mkdir dir="${config.dir}"/>
+        <mkdir dir="${pdf.dir}"/>
+        <echo message="Vérification des dépendances..."/>
+        <available file="${lib.dir}/javax.mail.jar" property="mail.present"/>
+        <available file="${lib.dir}/activation-1.1.1.jar" property="activation.present"/>
+        <fail unless="mail.present" message="javax.mail.jar manquant dans ${lib.dir}"/>
+        <fail unless="activation.present" message="activation-1.1.1.jar manquant dans ${lib.dir}"/>
+    </target>
+
+    <!-- Compilation -->
+    <target name="compile" depends="init">
+        <javac srcdir="${src.dir}" destdir="${build.dir}" includeantruntime="false">
+            <classpath refid="project.classpath"/>
+        </javac>
+        <copy todir="${build.dir}">
+            <fileset dir="${src.dir}">
+                <exclude name="**/*.java"/>
+            </fileset>
+        </copy>
+    </target>
+
+    <!-- Création du JAR -->
+    <target name="jar" depends="compile">
+        <jar destfile="${dist.dir}/Bibliotheque.jar" basedir="${build.dir}">
+            <manifest>
+                <attribute name="Main-Class" value="com.bibliotheque.Main"/>
+            </manifest>
+            <zipgroupfileset dir="${lib.dir}" includes="*.jar"/>
+        </jar>
+    </target>
+
+    <!-- Génération PDF -->
+    <target name="generate-pdf" depends="jar">
+        <java classname="com.bibliotheque.utils.PdfGenerator" fork="true">
+            <classpath>
+                <path refid="project.classpath"/>
+                <path location="${dist.dir}/Bibliotheque.jar"/>
+            </classpath>
+            <arg value="${pdf.dir}/Reçu_${TODAY}.pdf"/>
+        </java>
+        <echo message="PDF généré: ${pdf.dir}/Reçu_${TODAY}.pdf"/>
+    </target>
+
+    <!-- Test d'envoi email -->
+    <target name="test-email" depends="jar">
+        <java classname="com.bibliotheque.utils.EmailNotifier" fork="true">
+            <classpath>
+                <path refid="project.classpath"/>
+                <path location="${dist.dir}/Bibliotheque.jar"/>
+            </classpath>
+            <sysproperty key="config.dir" value="${config.dir}"/>
+        </java>
+    </target>
+
+    <!-- Exécution principale -->
+    <target name="run" depends="jar">
+        <java jar="${dist.dir}/Bibliotheque.jar" fork="true">
+            <sysproperty key="config.dir" value="${config.dir}"/>
+        </java>
+    </target>
+
+    <!-- Nettoyage -->
+    <target name="clean">
+        <delete dir="${build.dir}"/>
+        <delete dir="${dist.dir}"/>
+    </target>
+
+    <!-- Déploiement complet -->
+    <target name="deploy" depends="clean,jar,generate-pdf,test-email"/>
+</project>
